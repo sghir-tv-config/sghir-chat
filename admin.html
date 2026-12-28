@@ -236,6 +236,7 @@ const app = initializeApp(firebaseConfig, "sghir-admin");  // separate session s
 const auth = getAuth(app);
 const db = getFirestore(app);
 const ADMIN_EMAIL = "admin@sghir-chat.firebaseapp.com";
+const lang = "ar";  // admin panel is Arabic-only; shared media code reads this
 
 const $ = id => document.getElementById(id);
 let toastTimer;
