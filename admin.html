@@ -44,7 +44,7 @@
   .logout{font-size:12.5px;font-weight:700;color:#DC2626;background:#FEF2F2;border:1px solid #FEE2E2;padding:7px 11px;border-radius:10px}
   .botbtn{font-size:12px;font-weight:700;padding:7px 10px;border-radius:10px;border:1px solid #E4E1F2;background:#F6F4FF;color:#5B21B6;margin-left:6px}
   .botbtn.off{background:#F3F4F6;color:#6B7280;border-color:#E5E7EB}
-  .flagbadge{display:inline-block;margin-left:6px;font-size:11px;background:#FEF3C7;color:#92400E;border-radius:8px;padding:1px 6px}
+  .flagbadge{display:inline-block;margin-left:6px;font-size:11px;background:#FEF3C7;color:#92400E;border-radius:8px;padding:1px 6px;flex:0 0 auto;white-space:nowrap}
   .search{display:flex;align-items:center;gap:8px;background:#F6F7FB;border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--ink-3)}
   .search input{border:0;background:none;outline:none;flex:1;font-size:13.5px;color:var(--ink)}
   .tabs{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -62,7 +62,8 @@
   .item .mid b{font-size:13.8px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .item .mid time{font-size:11px;color:var(--ink-3);flex:0 0 auto}
   .item .mid .l2{display:flex;justify-content:space-between;gap:8px;margin-top:3px}
-  .item .mid .l2 span{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .mid .l2 span{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .item .mid .l2 span.lt{flex:1 1 auto;min-width:0}
   .badge{background:var(--purple);color:#fff;font-size:10.5px;font-weight:800;min-width:18px;height:18px;border-radius:999px;display:grid;place-items:center;padding:0 5px}
   .empty{padding:40px 20px;text-align:center;color:var(--ink-3);font-size:13px}
 
@@ -430,9 +431,9 @@ function renderList(){
     el.innerHTML =
       '<div class="av">' + (c.name || "?").trim().charAt(0).toUpperCase() + '<i class="' + (on ? "on" : "") + '"></i></div>' +
       '<div class="mid"><div class="l1"><b></b><time>' + hhmm(c.lastAt) + '</time></div>' +
-      '<div class="l2"><span></span>' + (c.unreadForAdmin > 0 ? '<span class="badge">' + c.unreadForAdmin + '</span>' : '') + '</div></div>';
+      '<div class="l2"><span class="lt"></span>' + (c.flag && c.flag.type ? '<span class="flagbadge">' + (c.flag.type === 'video' ? '🎬 فيديو' : '📷 صورة') + '</span>' : '') + (c.unreadForAdmin > 0 ? '<span class="badge">' + c.unreadForAdmin + '</span>' : '') + '</div></div>';
     el.querySelector("b").textContent = c.name || "زائر";
-    el.querySelector(".l2 span").textContent = c.lastText || "—";
+    el.querySelector(".l2 .lt").textContent = c.lastText || "—";
     el.onclick = () => openConv(c.id);
     box.appendChild(el);
   });
@@ -460,6 +461,7 @@ async function openConv(id){
   $("tState").textContent = isOnline(c) ? "متصل الآن" : "غير متصل";
 
   if (c.unreadForAdmin) updateDoc(doc(db, "conversations", id), { unreadForAdmin: 0 }).catch(()=>{});
+  if (c.flag) updateDoc(doc(db, "conversations", id), { flag: null }).catch(()=>{});
   markedSeen = 0;
   seenLocal.clear();
   watchConv();
