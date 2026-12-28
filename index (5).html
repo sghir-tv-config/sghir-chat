@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6C4CF1">
+<title>SGHIR Chat — المحادثة الخاصة</title>
+<link rel="icon" href="mascot.svg">
+<style>
+  :root{
+    --purple:#6C4CF1; --purple-d:#5A3BD8; --purple-l:#F0ECFF;
+    --ink:#141322; --ink-2:#5A5A72; --ink-3:#8A8AA3;
+    --bg:#F6F7FB; --card:#FFFFFF; --line:#E9E9F2;
+    --ok:#22C55E; --shadow:0 10px 30px rgba(24,20,60,.08); --shadow-s:0 2px 8px rgba(24,20,60,.06);
+    --r:18px; --font:"Inter","Segoe UI",system-ui,-apple-system,"Noto Naskh Arabic","Tahoma",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  input{font-family:inherit}
+  .hidden{display:none!important}
+  .screen{min-height:100dvh;display:flex;flex-direction:column}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;max-width:1120px;width:100%;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:.2px}
+  .brand .dot{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#7C5CFF,#5A3BD8);display:grid;place-items:center;color:#fff;font-size:16px;box-shadow:0 6px 16px rgba(108,76,241,.35)}
+  .lang{display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:var(--shadow-s)}
+  .lang button{padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--ink-3)}
+  .lang button.on{background:var(--purple);color:#fff}
+
+  /* ---------- entry ---------- */
+  .entry-wrap{flex:1;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;max-width:1120px;width:100%;margin:0 auto;padding:10px 22px 60px}
+  .hero{text-align:center}
+  .hero .mascot{width:min(360px,64vw);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 26px 40px rgba(108,76,241,.18))}
+  .hero h1{font-size:clamp(26px,3.2vw,40px);line-height:1.25;margin:14px 0 10px;font-weight:800;letter-spacing:-.4px}
+  .hero p{color:var(--ink-2);font-size:15.5px;margin:0 auto;max-width:430px;line-height:1.7}
+  .pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  .pill{background:#fff;border:1px solid var(--line);color:var(--ink-2);font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:999px;box-shadow:var(--shadow-s)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:26px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 4px;font-size:19px;font-weight:800}
+  .card .sub{margin:0 0 20px;color:var(--ink-3);font-size:13.5px}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin-bottom:7px}
+  .input{width:100%;height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font-size:15px;background:#FBFBFE;color:var(--ink);outline:none;transition:.15s}
+  .input:focus{border-color:#C9BDFF;background:#fff;box-shadow:0 0 0 4px rgba(108,76,241,.10)}
+  .numrow{display:flex;gap:10px}
+  .numrow .input{letter-spacing:5px;font-weight:800;font-size:18px;text-align:center;font-variant-numeric:tabular-nums}
+  .btn-ghost{height:50px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:13.5px;color:var(--purple);white-space:nowrap;box-shadow:var(--shadow-s)}
+  .btn-ghost:hover{background:var(--purple-l)}
+  .btn-primary{width:100%;height:52px;border-radius:14px;background:var(--purple);color:#fff;font-weight:800;font-size:16px;box-shadow:0 10px 22px rgba(108,76,241,.30);transition:.15s}
+  .btn-primary:hover{background:var(--purple-d);transform:translateY(-1px)}
+  .btn-primary:disabled{opacity:.6;transform:none;cursor:default}
+  .note{display:flex;gap:9px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-radius:14px;background:#F7F5FF;color:#4B3A9E;font-size:12.8px;line-height:1.6}
+  .note svg{flex:0 0 auto;margin-top:1px}
+  .foot{text-align:center;color:var(--ink-3);font-size:12px;padding:0 20px 26px}
+
+  /* ---------- chat ---------- */
+  .chat-wrap{flex:1;display:flex;justify-content:center;padding:0 14px 14px}
+  .chat{width:100%;max-width:760px;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;height:calc(100dvh - 96px)}
+  .chead{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);background:#fff}
+  .avatar{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#7C5CFF,#5A3BD8);display:grid;place-items:center;color:#fff;flex:0 0 auto;box-shadow:0 6px 14px rgba(108,76,241,.28)}
+  .chead .who{flex:1;min-width:0}
+  .chead .who b{display:block;font-size:15px;font-weight:800}
+  .chead .who span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ok);font-weight:600}
+  .chead .who span i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+  .chead .num{font-size:12px;color:var(--ink-3);font-weight:700;background:#F6F7FB;border:1px solid var(--line);padding:6px 10px;border-radius:999px;font-variant-numeric:tabular-nums}
+  .msgs{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:9px;background:linear-gradient(#FBFAFF,#FFFFFF 220px)}
+  .day{align-self:center;font-size:11.5px;color:var(--ink-3);background:#F3F2FA;padding:5px 12px;border-radius:999px;margin:6px 0;font-weight:600}
+  .b{max-width:76%;padding:10px 13px;border-radius:16px;font-size:14.5px;line-height:1.55;position:relative;word-wrap:break-word;box-shadow:var(--shadow-s)}
+  .b .meta{display:flex;gap:5px;align-items:center;justify-content:flex-end;font-size:10.5px;margin-top:4px;opacity:.75}
+  .b.in{align-self:flex-start;background:#F3F4F9;border-bottom-right-radius:6px;color:var(--ink)}
+  .b.out{align-self:flex-end;background:var(--purple);color:#fff;border-bottom-left-radius:6px}
+  .b img{max-width:230px;border-radius:12px;display:block;margin-bottom:6px}
+  .b audio{max-width:230px;height:36px;display:block}
+  .b .file{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+  .composer{display:flex;align-items:flex-end;gap:8px;padding:11px 12px;border-top:1px solid var(--line);background:#fff}
+  .tools{display:flex;gap:2px;align-items:center}
+  .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--ink-3);transition:.15s}
+  .ico:hover{background:var(--purple-l);color:var(--purple)}
+  .composer textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-size:14.5px;font-family:inherit;max-height:120px;outline:none;background:#FBFBFE;color:var(--ink);line-height:1.5}
+  .composer textarea:focus{border-color:#C9BDFF;background:#fff}
+  .send{width:44px;height:44px;border-radius:14px;background:var(--purple);color:#fff;display:grid;place-items:center;box-shadow:0 8px 18px rgba(108,76,241,.30);flex:0 0 auto}
+  .send:disabled{opacity:.5;box-shadow:none}
+  .rec{display:flex;align-items:center;gap:10px;flex:1;background:#FFF1F1;border:1px solid #FFD9D9;border-radius:14px;padding:9px 12px;color:#D33}
+  .rec .dot{width:9px;height:9px;border-radius:50%;background:#E44;animation:pulse 1.1s infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  .toast{position:fixed;inset-inline:0;bottom:22px;display:flex;justify-content:center;pointer-events:none;z-index:50}
+  .toast div{background:#141322;color:#fff;font-size:13px;padding:11px 16px;border-radius:12px;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:.25s}
+  .toast div.on{opacity:1;transform:none}
+
+
+  /* ---- voice player ---- */
+  .voice{display:flex;align-items:center;gap:8px;min-width:210px}
+  .vplay{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);color:inherit;display:grid;place-items:center;flex:0 0 auto;font-size:13px}
+  .b.in .vplay{background:rgba(0,0,0,.07)}
+  .vwave{flex:1;display:flex;align-items:center;gap:2px;height:26px;cursor:pointer}
+  .vwave i{flex:1;background:currentColor;opacity:.35;border-radius:2px;min-width:2px}
+  .vwave i.on{opacity:.95}
+  .vtime{font-size:11.5px;font-variant-numeric:tabular-nums;opacity:.85;min-width:30px;text-align:center}
+  .vspeed{font-size:11px;font-weight:800;padding:3px 7px;border-radius:8px;background:rgba(255,255,255,.2)}
+  .b.in .vspeed{background:rgba(0,0,0,.07)}
+  /* ---- file ---- */
+  .filedl{display:flex;gap:9px;align-items:center;font-weight:700;font-size:13px;color:inherit;text-decoration:none}
+  .filedl .ext{width:36px;height:36px;border-radius:9px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.5px}
+  .b.in .filedl .ext{background:rgba(0,0,0,.07)}
+  .filedl small{display:block;font-weight:500;opacity:.75;font-size:11px}
+  /* ---- recording bar ---- */
+  .recbar{display:none;flex:1;align-items:center;gap:10px}
+  .composer.recording .tools,.composer.recording textarea,.composer.recording .send,.composer.recording #btnMic{display:none}
+  .composer.recording .recbar{display:flex}
+  .recbar .dot{width:10px;height:10px;border-radius:50%;background:#E44;animation:pulse 1s infinite;flex:0 0 auto}
+  .recbar .t{font-variant-numeric:tabular-nums;font-weight:800;color:#D33;font-size:13px;min-width:42px}
+  .recbar .live{flex:1;display:flex;gap:2px;align-items:center;height:26px;overflow:hidden}
+  .recbar .live i{width:3px;background:#E44;border-radius:2px;height:18%}
+  @keyframes livebar{50%{height:100%}}
+  .recbar button{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto}
+  .recbar .cancel{color:#D33;background:#FEF2F2}
+  .recbar .go{background:var(--purple);color:#fff}
+  .sending{font-size:11.5px;color:var(--ink-3);padding:2px 6px}
+
+  @media(max-width:860px){
+    .entry-wrap{grid-template-columns:1fr;gap:22px;padding-bottom:36px}
+    .hero .mascot{width:min(260px,58vw)}
+    .hero h1{font-size:26px}
+    .topbar{padding:14px 16px}
+    .card{padding:20px;border-radius:22px}
+    .chat{height:calc(100dvh - 84px);border-radius:18px}
+    .b{max-width:84%}
+  }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"><div></div></div>
+
+<!-- ================= ENTRY ================= -->
+<section id="entry" class="screen">
+  <div class="topbar">
+    <div class="brand"><span class="dot">S</span> SGHIR Chat</div>
+    <div class="lang"><button id="lang-ar" class="on">العربية</button><button id="lang-fr">Français</button></div>
+  </div>
+  <div class="entry-wrap">
+    <div class="hero">
+      <img class="mascot" src="mascot.svg" alt="SGHIR Chat">
+      <h1 data-i18n="heroTitle">مرحبا بك في الدعم</h1>
+      <p data-i18n="heroSub">فضاء خاص للتواصل مع الإدارة. اكتب رسالتك وسيتم الرد عليك في أقرب وقت.</p>
+      <div class="pills">
+        <span class="pill" data-i18n="pill1">محادثة خاصة</span>
+        <span class="pill" data-i18n="pill2">رد سريع</span>
+        <span class="pill" data-i18n="pill3">بدون تسجيل</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="cardTitle">ابدأ المحادثة</h2>
+      <p class="sub" data-i18n="cardSub">رقم المحادثة خاص بك وحدك، لا يظهر لأي زائر آخر.</p>
+      <div class="field">
+        <label data-i18n="lblNum">رقم المحادثة</label>
+        <div class="numrow">
+          <input id="num" class="input" readonly value="------">
+          <button class="btn-ghost" id="regen" data-i18n="gen">توليد</button>
+        </div>
+      </div>
+      <div class="field">
+        <label data-i18n="lblName">الاسم</label>
+        <input id="name" class="input" placeholder="اكتب اسمك" data-i18n-ph="phName" maxlength="40">
+      </div>
+      <button class="btn-primary" id="connect" data-i18n="connect">اتصال</button>
+      <div class="note">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span data-i18n="private">المحادثة خاصة بينك وبين الإدارة</span>
+      </div>
+    </div>
+  </div>
+  <div class="foot" data-i18n="foot">© SGHIR Chat — جميع الحقوق محفوظة</div>
+</section>
+
+<!-- ================= CHAT ================= -->
+<section id="chat" class="screen hidden">
+  <div class="topbar" style="padding-bottom:10px">
+    <div class="brand"><span class="dot">S</span> SGHIR Chat</div>
+    <button class="btn-ghost" id="leave" style="height:38px;padding:0 14px" data-i18n="endChat">إنهاء</button>
+  </div>
+  <div class="chat-wrap">
+    <div class="chat">
+      <div class="chead">
+        <div class="avatar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 13a8 8 0 0 1 16 0"/><path d="M4 13v3a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z"/><path d="M20 13v3a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div class="who">
+          <b data-i18n="admin">الإدارة</b>
+          <span><i></i><span data-i18n="online">متصل الآن</span></span>
+        </div>
+        <div class="num" id="headNum">#000000</div>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <form class="composer" id="composer">
+        <div class="tools">
+          <button type="button" class="ico" id="btnEmoji" title="إيموجي">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button type="button" class="ico" id="btnImage" title="صورة">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+          </button>
+          <button type="button" class="ico" id="btnFile" title="ملف">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3v5h5"/><path d="M19 8v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7z"/></svg>
+          </button>
+        </div>
+        <textarea id="input" rows="1" placeholder="اكتب رسالتك..." data-i18n-ph="phMsg"></textarea>
+        <button type="submit" class="send" id="send" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
+        </button>
+        <div class="recbar" id="recbar">
+          <button type="button" class="cancel" id="recCancel" title="إلغاء">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/></svg>
+          </button>
+          <span class="dot"></span>
+          <span class="t" id="recTime">0:00</span>
+          <div class="live" id="recLive"></div>
+          <button type="button" class="go" id="recSend" title="إرسال">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
+          </button>
+        </div>
+        <button type="button" class="ico" id="btnMic" title="تسجيل صوتي">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+        </button>
+      </form>
+      <input type="file" id="fileImage" accept="image/*" class="hidden">
+      <input type="file" id="fileAny" class="hidden">
+    </div>
+  </div>
+</section>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCq9s8bj-Hs7SXKRGn1yPtCd1Jw3dTIkaQ",
+  authDomain: "sghir-chat.firebaseapp.com",
+  projectId: "sghir-chat",
+  storageBucket: "sghir-chat.firebasestorage.app",
+  messagingSenderId: "312445440622",
+  appId: "1:312445440622:web:1d363fce09fdd59e940c7f"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+  ar: { heroTitle:"مرحبا بك في الدعم", heroSub:"فضاء خاص للتواصل مع الإدارة. اكتب رسالتك وسيتم الرد عليك في أقرب وقت.",
+        pill1:"محادثة خاصة", pill2:"رد سريع", pill3:"بدون تسجيل", cardTitle:"ابدأ المحادثة",
+        cardSub:"رقم المحادثة خاص بك وحدك، لا يظهر لأي زائر آخر.", lblNum:"رقم المحادثة", gen:"توليد",
+        lblName:"الاسم", phName:"اكتب اسمك", connect:"اتصال", private:"المحادثة خاصة بينك وبين الإدارة",
+        foot:"© SGHIR Chat — جميع الحقوق محفوظة", admin:"الإدارة", online:"متصل الآن", phMsg:"اكتب رسالتك...",
+        endChat:"إنهاء", nameReq:"المرجو كتابة اسمك", connErr:"تعذر الاتصال، حاول مرة أخرى", sent:"تم الإرسال",
+        tooBig:"الملف كبير جدا (الحد 700 كيلوبايت)", micDenied:"لا يمكن الوصول إلى الميكروفون", you:"أنت" },
+  fr: { heroTitle:"Bienvenue dans le support", heroSub:"Un espace privé pour échanger avec l'administration. Écrivez votre message, nous répondons rapidement.",
+        pill1:"Conversation privée", pill2:"Réponse rapide", pill3:"Sans inscription", cardTitle:"Démarrer la conversation",
+        cardSub:"Votre numéro de conversation est privé et invisible pour les autres visiteurs.", lblNum:"Numéro de conversation", gen:"Générer",
+        lblName:"Nom", phName:"Votre nom", connect:"Se connecter", private:"La conversation est privée entre vous et l'administration",
+        foot:"© SGHIR Chat — Tous droits réservés", admin:"Administration", online:"En ligne", phMsg:"Écrivez votre message...",
+        endChat:"Quitter", nameReq:"Veuillez saisir votre nom", connErr:"Connexion impossible, réessayez", sent:"Message envoyé",
+        tooBig:"Fichier trop volumineux (max 700 Ko)", micDenied:"Accès au micro refusé", you:"Vous" }
+};
+let lang = localStorage.getItem("sghir.lang") || "ar";
+const T = k => (I18N[lang] && I18N[lang][k]) || k;
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = T(el.dataset.i18n));
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = T(el.dataset.i18nPh));
+  document.getElementById("lang-ar").classList.toggle("on", lang === "ar");
+  document.getElementById("lang-fr").classList.toggle("on", lang === "fr");
+  document.getElementById("input").placeholder = T("phMsg");
+}
+document.getElementById("lang-ar").onclick = () => { lang = "ar"; localStorage.setItem("sghir.lang","ar"); applyLang(); };
+document.getElementById("lang-fr").onclick = () => { lang = "fr"; localStorage.setItem("sghir.lang","fr"); applyLang(); };
+applyLang();
+
+/* ---------------- helpers ---------------- */
+const $ = id => document.getElementById(id);
+let toastTimer;
+function toast(msg){
+  const box = document.querySelector("#toast div");
+  box.textContent = msg; box.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => box.classList.remove("on"), 2400);
+}
+const hhmm = ts => {
+  const d = ts && ts.toDate ? ts.toDate() : new Date();
+  return d.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+};
+function genNumber(){ return String(Math.floor(100000 + Math.random() * 900000)); }
+
+/* ---------------- state ---------------- */
+let convId = localStorage.getItem("sghir.conv") || null;
+let unsub = null;
+let presenceTimer = null;
+let me = null;   // {name, number}
+
+/* ---------------- auth ---------------- */
+let authReady = null;
+function ensureAuth(){
+  if (!authReady) {
+    authReady = (async () => {
+      try { if (auth.authStateReady) await auth.authStateReady(); } catch(e) {}
+      if (auth.currentUser) return auth.currentUser;
+      try { const cred = await signInAnonymously(auth); return cred.user; }
+      catch (err) { console.error(err); authReady = null; return null; }
+    })();
+  }
+  return authReady;
+}
+
+/* ---------------- entry screen ---------------- */
+$("num").value = localStorage.getItem("sghir.num") || genNumber();
+localStorage.setItem("sghir.num", $("num").value);
+$("name").value = localStorage.getItem("sghir.name") || "";
+
+$("regen").onclick = () => {
+  const n = genNumber();
+  $("num").value = n;
+  localStorage.setItem("sghir.num", n);
+};
+
+function showChat(){
+  $("entry").classList.add("hidden");
+  $("chat").classList.remove("hidden");
+  $("headNum").textContent = "#" + (me.number || $("num").value);
+  listen();
+  startPresence();
+}
+
+$("connect").onclick = async () => {
+  const name = $("name").value.trim();
+  if (!name) { $("name").focus(); toast(T("nameReq")); return; }
+  $("connect").disabled = true;
+  try {
+    const u = await ensureAuth();
+    if (!u) throw new Error("auth");
+    const uid = u.uid;
+    const number = $("num").value;
+    localStorage.setItem("sghir.name", name);
+    me = { name, number };
+
+    if (convId) {
+      try {
+        const snap = await getDoc(doc(db, "conversations", convId));
+        if (snap.exists() && snap.data().uid === uid) { showChat(); return; }
+      } catch (e) { console.warn("previous conversation not reachable", e && e.code); }
+      convId = null;
+      localStorage.removeItem("sghir.conv");
+    }
+    convId = (crypto.randomUUID ? crypto.randomUUID() : "c" + Date.now() + Math.random().toString(36).slice(2));
+    await setDoc(doc(db, "conversations", convId), {
+      uid, name, number, online: true,
+      createdAt: serverTimestamp(), lastAt: serverTimestamp(), lastText: "", lastFrom: ""
+    });
+    localStorage.setItem("sghir.conv", convId);
+    showChat();
+  } catch (e) {
+    console.error(e); toast(T("connErr")); $("connect").disabled = false;
+  }
+};
+
+/* ---------------- messages ---------------- */
+
+function linkify(text){
+  const frag = document.createDocumentFragment();
+  const re = /(https?:\/\/[^\s<>"']+)/gi;
+  let last = 0, m;
+  while ((m = re.exec(text)) !== null){
+    if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const a = document.createElement("a");
+    a.href = m[1]; a.textContent = m[1]; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.style.color = "inherit"; a.style.textDecoration = "underline"; a.style.wordBreak = "break-all";
+    frag.appendChild(a);
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+  return frag;
+}
+
+function bubble(m){
+  const el = document.createElement("div");
+  el.className = "b " + (m.from === "admin" ? "in" : "out");
+  if (m.type === "image") el.appendChild(imageNode(m));
+  else if (m.type === "audio") el.appendChild(voicePlayer(m));
+  else if (m.type === "file") el.appendChild(fileBubble(m));
+  if (m.text) { const p = document.createElement("div"); p.appendChild(linkify(m.text)); el.appendChild(p); }
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = hhmm(m.at) + (m.from === "visitor" ? " ✓✓" : "");
+  el.appendChild(meta);
+  return el;
+}
+
+let pollTimer = null, renderedSig = "";
+function renderDocs(docs){
+  const box = $("msgs");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  box.innerHTML = "";
+  let lastDay = "";
+  docs.forEach(d => {
+    const m = d.data ? Object.assign({ id: d.id }, d.data()) : d;
+    const day = m.at && m.at.toDate ? m.at.toDate().toDateString() : "";
+    if (day && day !== lastDay) {
+      lastDay = day;
+      const dEl = document.createElement("div");
+      dEl.className = "day";
+      dEl.textContent = m.at.toDate().toLocaleDateString(lang === "ar" ? "ar-MA" : "fr-FR", { day:"numeric", month:"long" });
+      box.appendChild(dEl);
+    }
+    box.appendChild(bubble(m));
+  });
+  if (!docs.length) {
+    const hint = document.createElement("div");
+    hint.className = "day";
+    hint.textContent = lang === "ar" ? "اكتب رسالتك الأولى" : "Écrivez votre premier message";
+    box.appendChild(hint);
+  }
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+function listen(){
+  if (unsub) { try { unsub(); } catch(e) {} }
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  const q = query(collection(db, "conversations", convId, "messages"), orderBy("at", "asc"));
+  unsub = onSnapshot(q, snap => {
+    renderedSig = snap.docs.map(d => d.id).join(",");
+    renderDocs(snap.docs);
+  }, err => console.error(err));
+  // safety net: if the realtime channel stalls (backgrounded tab, mobile suspend), catch up fast
+  pollTimer = setInterval(async () => {
+    if (document.hidden || !convId) return;
+    try {
+      const snap = await getDocs(q);
+      const sig = snap.docs.map(d => d.id).join(",");
+      if (sig !== renderedSig) { renderedSig = sig; renderDocs(snap.docs); }
+    } catch (e) {}
+  }, 4000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && convId) listen(); });
+
+/* ---------------- presence ---------------- */
+function startPresence(){
+  const beat = () => { if (convId) updateDoc(doc(db, "conversations", convId), { online:true, lastSeen: serverTimestamp() }).catch(()=>{}); };
+  beat();
+  presenceTimer = setInterval(beat, 20000);
+  window.addEventListener("pagehide", () => { if (convId) updateDoc(doc(db,"conversations",convId),{ online:false, lastSeen: serverTimestamp() }).catch(()=>{}); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
+}
+
+/* ---------------- send ---------------- */
+const input = $("input");
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+  $("send").disabled = !input.value.trim();
+});
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
+});
+
+async function pushMessage(payload){
+  if (!convId) return;
+  const body = Object.assign({ from:"visitor", at: serverTimestamp(), by: me.name }, payload);
+  await addDoc(collection(db, "conversations", convId, "messages"), body);
+  await updateDoc(doc(db, "conversations", convId), {
+    lastAt: serverTimestamp(),
+    lastText: payload.text || (payload.type === "image" ? "📷 صورة" : payload.type === "audio" ? "🎤 رسالة صوتية" : payload.fileName || "ملف"),
+    lastFrom: "visitor", online: true
+  });
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+$("composer").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ""; input.style.height = "auto"; $("send").disabled = true;
+  try { await pushMessage({ type:"text", text }); } catch (err) { console.error(err); toast(T("connErr")); }
+});
+
+
+/* ================= media: chunked files, voice ================= */
+const CHUNK_RAW = 550000;              // raw bytes per Firestore doc (~735 KB as base64, under the 1 MB doc limit)
+const MAX_FILE  = 10 * 1024 * 1024;    // hard cap per file
+function u8ToB64(u8){ let s = ""; const CH = 0x8000; for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
+function b64ToU8(b64){ const bin = atob(b64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+function dataUrlToBlob(d){ const p = d.split(","); const mime = (p[0].match(/:(.*?);/) || [,"application/octet-stream"])[1]; return new Blob([b64ToU8(p[1])], { type: mime }); }
+function humanSize(n){ if (n < 1024) return n + " B"; if (n < 1048576) return (n/1024).toFixed(0) + " KB"; return (n/1048576).toFixed(1) + " MB"; }
+function fmtDur(s){ s = Math.max(0, Math.round(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function extOf(name, mime){ const m = (name||"").match(/\.([a-z0-9]{1,5})$/i); if (m) return m[1].toUpperCase(); const t = (mime||"").split("/")[1]; return (t||"FILE").slice(0,4).toUpperCase(); }
+
+const blobCache = new Map();
+function getBlob(m){
+  if (blobCache.has(m.id)) return blobCache.get(m.id);
+  const p = (async () => {
+    if (m.data) return dataUrlToBlob(m.data);
+    const snap = await getDocs(collection(db, "conversations", convId, "messages", m.id, "chunks"));
+    const parts = snap.docs.map(d => d.data()).sort((a, b) => a.i - b.i);
+    return new Blob(parts.map(x => b64ToU8(x.data)), { type: m.mime || "application/octet-stream" });
+  })();
+  blobCache.set(m.id, p);
+  return p;
+}
+
+async function sendBlob(blob, kind, extra){
+  if (!convId) return;
+  if (blob.size > MAX_FILE) { toast(lang === "ar" ? "الملف كبير بزاف (الحد 10 ميغا). حطو ف Google Drive وعطينا الرابط." : "Fichier trop gros (max 10 Mo). Mettez-le sur Google Drive et envoyez le lien."); return; }
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const ref = doc(collection(db, "conversations", convId, "messages"));
+  const n = Math.max(1, Math.ceil(buf.length / CHUNK_RAW));
+  for (let i = 0; i < n; i++){
+    const part = buf.subarray(i * CHUNK_RAW, (i + 1) * CHUNK_RAW);
+    await setDoc(doc(db, "conversations", convId, "messages", ref.id, "chunks", String(i).padStart(4, "0")), { i, data: u8ToB64(part) });
+  }
+  const meta = Object.assign({ from: "visitor", type: kind, size: buf.length, chunks: n, mime: blob.type || "", at: serverTimestamp() }, extra || {});
+  await setDoc(ref, meta);
+  const label = kind === "image" ? "📷 صورة" : kind === "audio" ? "🎤 رسالة صوتية" : (extra && extra.fileName) || "ملف";
+  await updateDoc(doc(db, "conversations", convId), { lastAt: serverTimestamp(), lastText: label, lastFrom: "visitor" });
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+function voicePlayer(m){
+  const wrap = document.createElement("div"); wrap.className = "voice";
+  const play = document.createElement("button"); play.type = "button"; play.className = "vplay"; play.textContent = "▶";
+  const wave = document.createElement("div"); wave.className = "vwave";
+  let seed = 7; for (const ch of (m.id || "x")) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+  const bars = [];
+  for (let i = 0; i < 30; i++){ seed = (seed * 1103515245 + 12345) % 2147483648; const b = document.createElement("i"); b.style.height = (22 + (seed % 78)) + "%"; wave.appendChild(b); bars.push(b); }
+  const time = document.createElement("span"); time.className = "vtime"; time.textContent = fmtDur(m.dur || 0);
+  const speed = document.createElement("button"); speed.type = "button"; speed.className = "vspeed"; speed.textContent = "1x";
+  wrap.append(play, wave, time, speed);
+
+  let audio = null, url = null, rates = [1, 1.5, 2], ri = 0;
+  async function ensure(){
+    if (audio) return audio;
+    const blob = await getBlob(m);
+    url = URL.createObjectURL(blob);
+    audio = new Audio(url);
+    audio.onloadedmetadata = () => { if (isFinite(audio.duration)) time.textContent = fmtDur(audio.duration); };
+    audio.ontimeupdate = () => {
+      if (!audio.duration) return;
+      const p = audio.currentTime / audio.duration;
+      time.textContent = fmtDur(audio.duration - audio.currentTime);
+      bars.forEach((b, i) => b.classList.toggle("on", i / bars.length <= p));
+    };
+    audio.onended = () => { play.textContent = "▶"; bars.forEach(b => b.classList.remove("on")); if (isFinite(audio.duration)) time.textContent = fmtDur(audio.duration); };
+    return audio;
+  }
+  play.onclick = async () => {
+    try {
+      const a = await ensure();
+      if (a.paused) { await a.play(); play.textContent = "❚❚"; } else { a.pause(); play.textContent = "▶"; }
+    } catch (e) { console.error(e); toast(lang === "ar" ? "تعذر تشغيل الصوت" : "Lecture impossible"); }
+  };
+  wave.onclick = async () => {
+    try { const a = await ensure(); const r = wave.getBoundingClientRect(); const p = Math.min(1, Math.max(0, (r.right - (event.clientX || r.right)) / r.width)); a.currentTime = (a.duration || 0) * (1 - p); } catch(e){}
+  };
+  speed.onclick = async () => {
+    try { const a = await ensure(); ri = (ri + 1) % rates.length; a.playbackRate = rates[ri]; speed.textContent = rates[ri] + "x"; } catch(e){}
+  };
+  return wrap;
+}
+
+function fileBubble(m){
+  const a = document.createElement("a");
+  a.className = "filedl"; a.href = "javascript:void(0)";
+  const ext = document.createElement("span"); ext.className = "ext"; ext.textContent = extOf(m.fileName, m.mime);
+  const info = document.createElement("span");
+  const nm = document.createElement("span"); nm.textContent = m.fileName || "ملف";
+  const sz = document.createElement("small"); sz.textContent = humanSize(m.size || 0) + " · " + (lang === "ar" ? "تحميل" : "Télécharger");
+  info.append(nm, sz);
+  a.append(ext, info);
+  a.onclick = async () => {
+    try {
+      sz.textContent = lang === "ar" ? "جاري التحميل…" : "Téléchargement…";
+      const blob = await getBlob(m);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = m.fileName || "file";
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 20000);
+      sz.textContent = humanSize(m.size || blob.size) + " · " + (lang === "ar" ? "تحميل" : "Télécharger");
+    } catch (e) { console.error(e); sz.textContent = lang === "ar" ? "تعذر التحميل" : "Échec"; }
+  };
+  return a;
+}
+
+function imageNode(m){
+  const img = document.createElement("img");
+  img.alt = "image"; img.loading = "lazy";
+  if (m.data) { img.src = m.data; }
+  else {
+    img.style.minHeight = "120px"; img.style.background = "rgba(0,0,0,.06)";
+    getBlob(m).then(b => { img.src = URL.createObjectURL(b); }).catch(e => console.error(e));
+  }
+  img.onclick = () => { if (img.src) window.open(img.src, "_blank"); };
+  return img;
+}
+
+/* ---------------- attachments ---------------- */
+$("btnImage").onclick = () => $("fileImage").click();
+$("fileImage").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = "";
+  try { await sendBlob(f, "image", { fileName: f.name || "photo.jpg" }); }
+  catch (err) { console.error(err); toast(T("connErr")); }
+};
+$("btnFile").onclick = () => $("fileAny").click();
+$("fileAny").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = "";
+  try { await sendBlob(f, "file", { fileName: f.name }); }
+  catch (err) { console.error(err); toast(T("connErr")); }
+};
+
+/* ---------------- voice recording ---------------- */
+let recorder = null, recStream = null, recChunks = [], recStart = 0, recTimer = null, recDiscard = false;
+function startRecording(){
+  $("composer").classList.add("recording");
+  const live = $("recLive"); live.innerHTML = "";
+  for (let i = 0; i < 26; i++){ const b = document.createElement("i"); b.style.animation = "livebar " + (0.6 + Math.random()*0.6).toFixed(2) + "s infinite ease-in-out"; b.style.animationDelay = (Math.random()*0.5).toFixed(2) + "s"; live.appendChild(b); }
+  recStart = Date.now(); $("recTime").textContent = "0:00";
+  recTimer = setInterval(() => { const s = (Date.now() - recStart)/1000; $("recTime").textContent = fmtDur(s); if (s > 180) stopRecording(false); }, 250);
+}
+async function beginRecording(){
+  try {
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+    recorder = new MediaRecorder(recStream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
+    recChunks = []; recDiscard = false;
+    recorder.ondataavailable = ev => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+    recorder.onstop = async () => {
+      clearInterval(recTimer);
+      $("composer").classList.remove("recording");
+      if (recStream) recStream.getTracks().forEach(t => t.stop());
+      const dur = (Date.now() - recStart) / 1000;
+      const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+      recorder = null;
+      if (recDiscard || dur < 0.6 || !blob.size) return;
+      try { await sendBlob(blob, "audio", { dur: Math.round(dur), fileName: "voice.webm" }); }
+      catch (e) { console.error(e); toast(lang === "ar" ? "تعذر إرسال الصوت" : "Envoi impossible"); }
+    };
+    recorder.start();
+    startRecording();
+  } catch (e) {
+    console.error(e); toast(T("micDenied"));
+    $("composer").classList.remove("recording"); clearInterval(recTimer);
+  }
+}
+function stopRecording(discard){ recDiscard = !!discard; if (recorder && recorder.state === "recording") recorder.stop(); else { clearInterval(recTimer); $("composer").classList.remove("recording"); } }
+$("btnMic").onclick = () => { if (!recorder) beginRecording(); };
+$("recCancel").onclick = () => stopRecording(true);
+$("recSend").onclick = () => stopRecording(false);
+
+/* ---------------- emoji ---------------- */
+const EMOJI = ["😀","😄","😊","🙂","😉","😍","🥰","😘","😎","🤔","😅","😢","😭","😡","👍","👎","🙏","👏","💪","🔥","✨","🎉","❤️","💜","💯","✅","❌","⏰","📦","🚚","💰","📞"];
+$("btnEmoji").onclick = () => {
+  const old = document.getElementById("emojiBar");
+  if (old) { old.remove(); return; }
+  const bar = document.createElement("div");
+  bar.id = "emojiBar";
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-top:1px solid var(--line);background:#fff;max-height:132px;overflow:auto";
+  EMOJI.forEach(e => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = e;
+    b.style.cssText = "font-size:20px;width:34px;height:34px;border-radius:9px;line-height:1";
+    b.onclick = () => { input.value += e; input.dispatchEvent(new Event("input")); input.focus(); };
+    bar.appendChild(b);
+  });
+  $("composer").before(bar);
+};
+
+/* ---------------- leave ---------------- */
+$("leave").onclick = async () => {
+  if (convId) await updateDoc(doc(db, "conversations", convId), { online:false, lastSeen: serverTimestamp() }).catch(()=>{});
+  if (unsub) unsub();
+  clearInterval(presenceTimer);
+  $("chat").classList.add("hidden");
+  $("entry").classList.remove("hidden");
+  $("connect").disabled = false;
+};
+
+/* ---------------- resume ---------------- */
+(async () => {
+  if (!convId) return;
+  try {
+    const u = await ensureAuth();
+    if (!u) return;
+    const snap = await getDoc(doc(db, "conversations", convId));
+    if (snap.exists() && snap.data().uid === u.uid) {
+      me = { name: snap.data().name, number: snap.data().number };
+      showChat();
+    } else {
+      localStorage.removeItem("sghir.conv"); convId = null;
+    }
+  } catch (e) { console.error(e); }
+})();
+</script>
+</body>
+</html>
