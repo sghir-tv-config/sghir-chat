@@ -208,7 +208,11 @@ $("loginForm").addEventListener("submit", async e => {
     await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("pass").value);
   } catch (err) {
     console.error(err);
-    $("loginErr").textContent = "بيانات غير صحيحة";
+    const code = (err && err.code) || "";
+    if (code === "auth/too-many-requests") $("loginErr").textContent = "محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.";
+    else if (code === "auth/network-request-failed") $("loginErr").textContent = "مشكل في الاتصال بالإنترنت.";
+    else if (code === "auth/operation-not-allowed") $("loginErr").textContent = "الدخول بالكلمة غير مفعّل. أخبر الإدارة.";
+    else $("loginErr").textContent = "كلمة السر غير صحيحة. تحقق من النسخ بدون مسافات.";
   } finally { $("loginBtn").disabled = false; }
 });
 

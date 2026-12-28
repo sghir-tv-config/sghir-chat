@@ -262,12 +262,13 @@ let me = null;   // {name, number}
 /* ---------------- auth ---------------- */
 let authReady = null;
 function ensureAuth(){
-  if (auth.currentUser) return Promise.resolve(auth.currentUser);
   if (!authReady) {
-    authReady = new Promise(resolve => {
-      const stop = onAuthStateChanged(auth, u => { if (u) { stop(); resolve(u); } });
-      signInAnonymously(auth).catch(err => { console.error(err); authReady = null; resolve(null); });
-    });
+    authReady = (async () => {
+      try { if (auth.authStateReady) await auth.authStateReady(); } catch(e) {}
+      if (auth.currentUser) return auth.currentUser;
+      try { const cred = await signInAnonymously(auth); return cred.user; }
+      catch (err) { console.error(err); authReady = null; return null; }
+    })();
   }
   return authReady;
 }
