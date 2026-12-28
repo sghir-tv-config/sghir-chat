@@ -444,7 +444,7 @@ function getBlob(m){
   if (blobCache.has(m.id)) return blobCache.get(m.id);
   const p = (async () => {
     if (m.data) return dataUrlToBlob(m.data);
-    const snap = await getDocs(collection(db, "conversations", convId, "messages", m.id, "chunks"));
+    const snap = await getDocs(collection(db, "conversations", activeId, "messages", m.id, "chunks"));
     const parts = snap.docs.map(d => d.data()).sort((a, b) => a.i - b.i);
     return new Blob(parts.map(x => b64ToU8(x.data)), { type: m.mime || "application/octet-stream" });
   })();
@@ -453,19 +453,19 @@ function getBlob(m){
 }
 
 async function sendBlob(blob, kind, extra){
-  if (!convId) return;
+  if (!activeId) return;
   if (blob.size > MAX_FILE) { toast(lang === "ar" ? "الملف كبير بزاف (الحد 10 ميغا). حطو ف Google Drive وعطينا الرابط." : "Fichier trop gros (max 10 Mo). Mettez-le sur Google Drive et envoyez le lien."); return; }
   const buf = new Uint8Array(await blob.arrayBuffer());
-  const ref = doc(collection(db, "conversations", convId, "messages"));
+  const ref = doc(collection(db, "conversations", activeId, "messages"));
   const n = Math.max(1, Math.ceil(buf.length / CHUNK_RAW));
   for (let i = 0; i < n; i++){
     const part = buf.subarray(i * CHUNK_RAW, (i + 1) * CHUNK_RAW);
-    await setDoc(doc(db, "conversations", convId, "messages", ref.id, "chunks", String(i).padStart(4, "0")), { i, data: u8ToB64(part) });
+    await setDoc(doc(db, "conversations", activeId, "messages", ref.id, "chunks", String(i).padStart(4, "0")), { i, data: u8ToB64(part) });
   }
   const meta = Object.assign({ from: "admin", type: kind, size: buf.length, chunks: n, mime: blob.type || "", at: serverTimestamp() }, extra || {});
   await setDoc(ref, meta);
   const label = kind === "image" ? "📷 صورة" : kind === "audio" ? "🎤 رسالة صوتية" : (extra && extra.fileName) || "ملف";
-  await updateDoc(doc(db, "conversations", convId), { lastAt: serverTimestamp(), lastText: label, lastFrom: "admin" });
+  await updateDoc(doc(db, "conversations", activeId), { lastAt: serverTimestamp(), lastText: label, lastFrom: "admin" });
   $("msgs").scrollTop = $("msgs").scrollHeight;
 }
 
