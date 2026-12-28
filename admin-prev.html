@@ -319,28 +319,31 @@ function applyConvState(){
     } else if (row) row.remove();
   });
 }
-const seenObserver = new IntersectionObserver(entries => {
-  if (document.visibilityState !== "visible") return;
-  entries.forEach(en => {
-    if (!en.isIntersecting || en.intersectionRatio < 0.6) return;
-    const el = en.target;
-    const mid = el.dataset.mid, from = el.dataset.from;
-    if (!mid || from !== "visitor" || !activeId) return;
-    if ((convState.seenMsgs && convState.seenMsgs[mid]) || seenLocal.has(mid)) { seenObserver.unobserve(el); return; }
-    seenLocal.add(mid);
-    updateDoc(doc(db, "conversations", activeId), { ["seenMsgs." + mid]: true }).catch(()=>{});
-    seenObserver.unobserve(el);
-  });
-}, { threshold: [0.6] });
-function rescanSeen(){
-  if (document.visibilityState !== "visible") return;
+const seenTicking = { t: 0 };
+function markSeenNow(){
+  if (document.visibilityState !== "visible" || !activeId) return;
+  const vh = window.innerHeight || 0;
   document.querySelectorAll("#msgs [data-mid]").forEach(el => {
+    if (el.dataset.from !== "visitor") return;
+    const mid = el.dataset.mid; if (!mid) return;
+    if ((convState.seenMsgs && convState.seenMsgs[mid]) || seenLocal.has(mid)) return;
     const r = el.getBoundingClientRect();
-    const vh = window.innerHeight || 0;
-    if (r.height && r.top < vh * 0.9 && r.bottom > vh * 0.1) seenObserver.observe(el);
+    if (!r.height) return;
+    if (r.top < vh * 0.9) {
+      seenLocal.add(mid);
+      updateDoc(doc(db, "conversations", activeId), { ["seenMsgs." + mid]: true }).catch(()=>{});
+    }
   });
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") rescanSeen(); });
+function seenTick(){
+  const now = Date.now();
+  if (now - seenTicking.t < 800) return;
+  seenTicking.t = now;
+  markSeenNow();
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") seenTick(); });
+document.addEventListener("scroll", seenTick, true);
+setInterval(seenTick, 2500);
 function markHeard(id){ if (activeId && id) updateDoc(doc(db, "conversations", activeId), { ["heard." + id]: true }).catch(()=>{}); }
 function setReaction(mid, emoji){ if (!activeId || !mid) return; updateDoc(doc(db, "conversations", activeId), { ["reactions." + mid]: emoji }).catch(()=>{}); }
 function openPicker(x, y, mid){
@@ -530,7 +533,7 @@ function bubble(m){
   el.addEventListener("pointerup", () => clearTimeout(pressTimer));
   el.addEventListener("pointercancel", () => clearTimeout(pressTimer));
   el.addEventListener("contextmenu", ev => { ev.preventDefault(); openPicker(ev.clientX, ev.clientY, m.id); });
-  try { seenObserver.observe(el); } catch(e) {}
+  setTimeout(seenTick, 60);
   return el;
 }
 
