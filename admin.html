@@ -77,8 +77,8 @@
   .b.in{align-self:flex-start;background:#fff;border-bottom-right-radius:6px}
   .b.out{align-self:flex-end;background:var(--purple);color:#fff;border-bottom-left-radius:6px}
   .b .meta{font-size:10.5px;opacity:.7;margin-top:4px;display:flex;gap:6px;justify-content:flex-end}
-  .b .tick{font-size:11px;opacity:.85;letter-spacing:-1px}
-  .b .tick.seen{color:#8EE6FF;opacity:1;font-weight:700}
+  .b .dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:#E5484D;box-shadow:0 0 0 2px rgba(229,72,77,.20);transition:background .25s,box-shadow .25s}
+  .b .dot.seen{background:#2BB673;box-shadow:0 0 0 2px rgba(43,182,115,.22)}
   .b .heard{font-size:10px;opacity:.9}
   .reacts{display:flex;gap:4px;justify-content:flex-end;margin-top:4px}
   .reacts .r{background:#fff;color:#2E1058;border:1px solid #E4E1F2;border-radius:12px;padding:1px 8px;font-size:12px;box-shadow:0 2px 6px rgba(46,16,88,.10);cursor:pointer}
@@ -302,8 +302,8 @@ function applyConvState(){
     const meta = el.querySelector(".meta");
     if (m.from === "admin" && meta) {
       const seen = convState.visitorSeenAt && msOf(m.at) && convState.visitorSeenAt >= msOf(m.at);
-      const tick = meta.querySelector(".tick");
-      if (tick) { tick.className = "tick" + (seen ? " seen" : ""); tick.textContent = seen ? "✓✓" : "✓"; }
+      const dot = meta.querySelector(".dot");
+      if (dot) dot.className = "dot" + (seen ? " seen" : "");
     }
     const row = el.querySelector(".reacts");
     const rx = convState.reactions && convState.reactions[m.id];
@@ -410,6 +410,7 @@ async function openConv(id){
   $("tState").textContent = isOnline(c) ? "متصل الآن" : "غير متصل";
 
   if (c.unreadForAdmin) updateDoc(doc(db, "conversations", id), { unreadForAdmin: 0 }).catch(()=>{});
+  markedSeen = 0;
   watchConv();
 
   if (unsubMsgs) { try { unsubMsgs(); } catch(e) {} }
@@ -422,11 +423,11 @@ async function openConv(id){
     box.innerHTML = "";
     snap.forEach(d => box.appendChild(bubble(Object.assign({ id: d.id }, d.data()))));
     if (bottom) box.scrollTop = box.scrollHeight;
-    if (snap.docs.length && activeId) {
+    if (snap.docs.length && activeId === id) {
       const lm = snap.docs[snap.docs.length - 1].data();
       if (lm && lm.from === "visitor") {
         const t = msOf(lm.at);
-        if (t > markedSeen) { markedSeen = t; updateDoc(doc(db, "conversations", activeId), { seenAt: serverTimestamp() }).catch(()=>{}); }
+        if (t > markedSeen) { markedSeen = t; updateDoc(doc(db, "conversations", id), { seenAt: serverTimestamp() }).catch(()=>{}); }
       }
     }
   };
@@ -470,10 +471,10 @@ function bubble(m){
   meta.appendChild(timeEl);
   if (m.from === "admin") {
     const seen = convState.visitorSeenAt && msOf(m.at) && convState.visitorSeenAt >= msOf(m.at);
-    const tick = document.createElement("span");
-    tick.className = "tick" + (seen ? " seen" : "");
-    tick.textContent = seen ? "✓✓" : "✓";
-    meta.appendChild(tick);
+    const dot = document.createElement("span");
+    dot.className = "dot" + (seen ? " seen" : "");
+    dot.title = seen ? "شافها" : "ما شافهاش";
+    meta.appendChild(dot);
   }
   const del = document.createElement("button");
   del.className = "trash"; del.textContent = "حذف";
@@ -579,16 +580,16 @@ function voicePlayer(m){
   const speed = document.createElement("button"); speed.type = "button"; speed.className = "vspeed"; speed.textContent = "1x";
   wrap.append(play, wave, time, speed);
 
-  let audio = null, url = null, rates = [1, 1.5, 2], ri = 0;
+  let audio = null, url = null, rates = [1, 1.5, 2], ri = 0, heardMarked = false;
   async function ensure(){
     if (audio) return audio;
-    if (m.from === "visitor") markHeard(m.id);
     const blob = await getBlob(m);
     url = URL.createObjectURL(blob);
     audio = new Audio(url);
     audio.onloadedmetadata = () => { if (isFinite(audio.duration)) time.textContent = fmtDur(audio.duration); };
     audio.ontimeupdate = () => {
       if (!audio.duration) return;
+      if (m.from === "visitor" && !heardMarked && audio.currentTime > 0.2) { heardMarked = true; markHeard(m.id); }
       const p = audio.currentTime / audio.duration;
       time.textContent = fmtDur(audio.duration - audio.currentTime);
       bars.forEach((b, i) => b.classList.toggle("on", i / bars.length <= p));

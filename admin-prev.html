@@ -77,6 +77,14 @@
   .b.in{align-self:flex-start;background:#fff;border-bottom-right-radius:6px}
   .b.out{align-self:flex-end;background:var(--purple);color:#fff;border-bottom-left-radius:6px}
   .b .meta{font-size:10.5px;opacity:.7;margin-top:4px;display:flex;gap:6px;justify-content:flex-end}
+  .b .tick{font-size:11px;opacity:.85;letter-spacing:-1px}
+  .b .tick.seen{color:#8EE6FF;opacity:1;font-weight:700}
+  .b .heard{font-size:10px;opacity:.9}
+  .reacts{display:flex;gap:4px;justify-content:flex-end;margin-top:4px}
+  .reacts .r{background:#fff;color:#2E1058;border:1px solid #E4E1F2;border-radius:12px;padding:1px 8px;font-size:12px;box-shadow:0 2px 6px rgba(46,16,88,.10);cursor:pointer}
+  .picker{position:fixed;z-index:999;background:#fff;border-radius:22px;box-shadow:0 10px 28px rgba(46,16,88,.28);padding:6px 8px;display:flex;gap:6px}
+  .picker button{border:0;background:transparent;font-size:20px;cursor:pointer;padding:2px 4px;border-radius:50%;line-height:1}
+  .picker button:active{transform:scale(1.25)}
   .b img{max-width:240px;border-radius:11px;display:block;margin-bottom:6px}
   .b audio{max-width:240px;height:36px;display:block}
   .b .file{display:flex;gap:7px;align-items:center;font-weight:700;font-size:13px;color:inherit;text-decoration:none}
@@ -274,6 +282,60 @@ $("logout").onclick = async () => { await signOut(auth); };
 /* ---------- list ---------- */
 let convs = [];
 let activeId = null;
+let convState = { visitorSeenAt: 0, heard: {}, reactions: {} }, convUnsub = null, lastSnap = null, markedSeen = 0;
+function msOf(ts){ try { return ts && ts.toDate ? ts.toDate().getTime() : (ts && ts.seconds ? ts.seconds * 1000 : 0); } catch(e){ return 0; } }
+function watchConv(){
+  if (convUnsub) { try { convUnsub(); } catch(e) {} }
+  convUnsub = null;
+  if (!activeId) return;
+  convUnsub = onSnapshot(doc(db, "conversations", activeId), s => {
+    const d = s.data() || {};
+    convState = { visitorSeenAt: msOf(d.visitorSeenAt), heard: d.heard || {}, reactions: d.reactions || {} };
+    if (lastSnap) applyConvState();
+  }, err => console.warn("conv watch", err && err.code));
+}
+function applyConvState(){
+  const map = {};
+  if (lastSnap) lastSnap.forEach(d => { map[d.id] = Object.assign({ id: d.id }, d.data()); });
+  document.querySelectorAll("#msgs [data-mid]").forEach(el => {
+    const m = map[el.dataset.mid]; if (!m) return;
+    const meta = el.querySelector(".meta");
+    if (m.from === "admin" && meta) {
+      const seen = convState.visitorSeenAt && msOf(m.at) && convState.visitorSeenAt >= msOf(m.at);
+      const tick = meta.querySelector(".tick");
+      if (tick) { tick.className = "tick" + (seen ? " seen" : ""); tick.textContent = seen ? "✓✓" : "✓"; }
+    }
+    const row = el.querySelector(".reacts");
+    const rx = convState.reactions && convState.reactions[m.id];
+    if (rx) {
+      if (row) row.firstChild.textContent = rx;
+      else {
+        const r = document.createElement("div"); r.className = "reacts";
+        const pill = document.createElement("span"); pill.className = "r"; pill.textContent = rx;
+        pill.onclick = ev => { ev.stopPropagation(); setReaction(m.id, null); };
+        r.appendChild(pill); el.appendChild(r);
+      }
+    } else if (row) row.remove();
+  });
+}
+function markHeard(id){ if (activeId && id) updateDoc(doc(db, "conversations", activeId), { ["heard." + id]: true }).catch(()=>{}); }
+function setReaction(mid, emoji){ if (!activeId || !mid) return; updateDoc(doc(db, "conversations", activeId), { ["reactions." + mid]: emoji }).catch(()=>{}); }
+function openPicker(x, y, mid){
+  document.querySelectorAll(".picker").forEach(p => p.remove());
+  const p = document.createElement("div"); p.className = "picker";
+  p.style.left = Math.max(8, Math.min(x - 90, window.innerWidth - 250)) + "px";
+  p.style.top = Math.max(8, y - 58) + "px";
+  ["👍","❤️","😂","👏","🔥"].forEach(e => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = e;
+    b.onclick = () => { p.remove(); setReaction(mid, e); };
+    p.appendChild(b);
+  });
+  document.body.appendChild(p);
+  setTimeout(() => document.addEventListener("pointerdown", function off(ev){
+    if (!p.contains(ev.target)) p.remove();
+    document.removeEventListener("pointerdown", off);
+  }), 0);
+}
 let filter = "all";
 let unsubList = null, unsubMsgs = null, threadTimer = null, threadSig = "", listTimer = null, listSig = "";
 
@@ -348,16 +410,25 @@ async function openConv(id){
   $("tState").textContent = isOnline(c) ? "متصل الآن" : "غير متصل";
 
   if (c.unreadForAdmin) updateDoc(doc(db, "conversations", id), { unreadForAdmin: 0 }).catch(()=>{});
+  watchConv();
 
   if (unsubMsgs) { try { unsubMsgs(); } catch(e) {} }
   if (threadTimer) { clearInterval(threadTimer); threadTimer = null; }
   const q = query(collection(db, "conversations", id, "messages"), orderBy("at", "asc"));
   const draw = snap => {
+    lastSnap = snap;
     const box = $("msgs");
     const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     box.innerHTML = "";
     snap.forEach(d => box.appendChild(bubble(Object.assign({ id: d.id }, d.data()))));
     if (bottom) box.scrollTop = box.scrollHeight;
+    if (snap.docs.length && activeId) {
+      const lm = snap.docs[snap.docs.length - 1].data();
+      if (lm && lm.from === "visitor") {
+        const t = msOf(lm.at);
+        if (t > markedSeen) { markedSeen = t; updateDoc(doc(db, "conversations", activeId), { seenAt: serverTimestamp() }).catch(()=>{}); }
+      }
+    }
   };
   unsubMsgs = onSnapshot(q, snap => { threadSig = snap.docs.map(d => d.id).join(","); draw(snap); }, err => console.error(err));
   threadTimer = setInterval(async () => {
@@ -387,13 +458,23 @@ function linkify(text){
 function bubble(m){
   const el = document.createElement("div");
   el.className = "b " + (m.from === "admin" ? "out" : "in");
+  el.dataset.mid = m.id || "";
   if (m.type === "image") el.appendChild(imageNode(m));
   else if (m.type === "audio") el.appendChild(voicePlayer(m));
   else if (m.type === "file") el.appendChild(fileBubble(m));
   if (m.text) { const p = document.createElement("div"); p.appendChild(linkify(m.text)); el.appendChild(p); }
   const meta = document.createElement("div");
   meta.className = "meta";
-  meta.textContent = hhmm(m.at);
+  const timeEl = document.createElement("span");
+  timeEl.textContent = hhmm(m.at);
+  meta.appendChild(timeEl);
+  if (m.from === "admin") {
+    const seen = convState.visitorSeenAt && msOf(m.at) && convState.visitorSeenAt >= msOf(m.at);
+    const tick = document.createElement("span");
+    tick.className = "tick" + (seen ? " seen" : "");
+    tick.textContent = seen ? "✓✓" : "✓";
+    meta.appendChild(tick);
+  }
   const del = document.createElement("button");
   del.className = "trash"; del.textContent = "حذف";
   del.onclick = async () => {
@@ -406,6 +487,23 @@ function bubble(m){
   };
   meta.appendChild(del);
   el.appendChild(meta);
+  const rx = convState.reactions && convState.reactions[m.id];
+  if (rx) {
+    const row = document.createElement("div"); row.className = "reacts";
+    const pill = document.createElement("span"); pill.className = "r"; pill.textContent = rx;
+    pill.onclick = ev => { ev.stopPropagation(); setReaction(m.id, null); };
+    row.appendChild(pill); el.appendChild(row);
+  }
+  let pressTimer = null, moved = false;
+  el.addEventListener("pointerdown", ev => {
+    moved = false;
+    const x = ev.clientX, y = ev.clientY;
+    pressTimer = setTimeout(() => { if (!moved) openPicker(x, y, m.id); }, 550);
+  });
+  el.addEventListener("pointermove", () => { moved = true; clearTimeout(pressTimer); });
+  el.addEventListener("pointerup", () => clearTimeout(pressTimer));
+  el.addEventListener("pointercancel", () => clearTimeout(pressTimer));
+  el.addEventListener("contextmenu", ev => { ev.preventDefault(); openPicker(ev.clientX, ev.clientY, m.id); });
   return el;
 }
 
@@ -484,6 +582,7 @@ function voicePlayer(m){
   let audio = null, url = null, rates = [1, 1.5, 2], ri = 0;
   async function ensure(){
     if (audio) return audio;
+    if (m.from === "visitor") markHeard(m.id);
     const blob = await getBlob(m);
     url = URL.createObjectURL(blob);
     audio = new Audio(url);
