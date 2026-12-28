@@ -600,6 +600,29 @@ input.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
 });
 
+const BOT_URL = "https://sghir-ai-bot.ap-sghir1-6f8.workers.dev/";
+async function botReply(lastText){
+  try {
+    const cfgSnap = await getDoc(doc(db, "config", "bot")).catch(()=>null);
+    const enabled = cfgSnap && cfgSnap.exists() ? (cfgSnap.data().enabled !== false) : true;
+    if (!enabled) return;
+    const snap = await getDocs(query(collection(db, "conversations", convId, "messages"), orderBy("at", "asc")));
+    const msgs = snap.docs.map(d => d.data())
+      .filter(m => m.type === "text" && m.text && !m.bot)
+      .slice(-8)
+      .map(m => ({ role: m.from === "visitor" ? "user" : "assistant", content: m.text }));
+    if (!msgs.length) return;
+    const r = await fetch(BOT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: msgs }) });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.reply) return;
+    await addDoc(collection(db, "conversations", convId, "messages"), { from: "admin", type: "text", text: j.reply, bot: true, at: serverTimestamp() });
+    const upd = { lastAt: serverTimestamp(), lastText: "🤖 " + j.reply.slice(0, 60), lastFrom: "admin" };
+    if (j.flag) upd.flag = { type: j.flag, text: String(lastText || "").slice(0, 200), at: Date.now() };
+    await updateDoc(doc(db, "conversations", convId), upd);
+  } catch (e) { console.warn("bot", e); }
+}
+
 async function pushMessage(payload){
   if (!convId) return;
   const body = Object.assign({ from:"visitor", at: serverTimestamp(), by: me.name }, payload);
@@ -610,6 +633,7 @@ async function pushMessage(payload){
     lastFrom: "visitor", online: true
   });
   $("msgs").scrollTop = $("msgs").scrollHeight;
+  if (payload.type === "text" && payload.text) botReply(payload.text);
 }
 
 $("composer").addEventListener("submit", async e => {

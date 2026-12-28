@@ -431,7 +431,7 @@ function renderList(){
     el.innerHTML =
       '<div class="av">' + (c.name || "?").trim().charAt(0).toUpperCase() + '<i class="' + (on ? "on" : "") + '"></i></div>' +
       '<div class="mid"><div class="l1"><b></b><time>' + hhmm(c.lastAt) + '</time></div>' +
-      '<div class="l2"><span class="lt"></span>' + (c.flag && c.flag.type ? '<span class="flagbadge">' + (c.flag.type === 'video' ? '🎬 فيديو' : '📷 صورة') + '</span>' : '') + (c.unreadForAdmin > 0 ? '<span class="badge">' + c.unreadForAdmin + '</span>' : '') + '</div></div>';
+      '<div class="l2"><span class="lt"></span>' + (c.flag && c.flag.type ? '<span class="flagbadge">' + ({video:'🎬 فيديو', image:'📷 صورة', audio:'🎤 صوت', file:'📎 ملف'}[c.flag.type] || '📌 طلب') + '</span>' : '') + (c.unreadForAdmin > 0 ? '<span class="badge">' + c.unreadForAdmin + '</span>' : '') + '</div></div>';
     el.querySelector("b").textContent = c.name || "زائر";
     el.querySelector(".l2 .lt").textContent = c.lastText || "—";
     el.onclick = () => openConv(c.id);

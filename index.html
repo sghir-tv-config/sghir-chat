@@ -623,6 +623,40 @@ async function botReply(lastText){
   } catch (e) { console.warn("bot", e); }
 }
 
+async function botEnabled(){
+  const cfgSnap = await getDoc(doc(db, "config", "bot")).catch(()=>null);
+  return cfgSnap && cfgSnap.exists() ? (cfgSnap.data().enabled !== false) : true;
+}
+async function botPost(text, flagType, flagText){
+  await addDoc(collection(db, "conversations", convId, "messages"), { from:"admin", type:"text", text, bot:true, at: serverTimestamp() });
+  const upd = { lastAt: serverTimestamp(), lastText: "🤖 " + text.slice(0, 60), lastFrom: "admin" };
+  if (flagType) upd.flag = { type: flagType, text: String(flagText || text).slice(0, 200), at: Date.now() };
+  await updateDoc(doc(db, "conversations", convId), upd);
+}
+async function botReplyAudio(b64){
+  try {
+    if (!(await botEnabled())) return;
+    await botPost("سمعتك صاحبي 👌 غادي نرد عليك دغيا.", "audio", "رسالة صوتية");
+    let j = null;
+    try {
+      const r = await fetch(BOT_URL, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ mode:"audio", audio: b64 }) });
+      if (r.ok) j = await r.json();
+    } catch (e) {}
+    if (!j || !j.answered || !j.reply) return;
+    await addDoc(collection(db, "conversations", convId, "messages"), { from:"admin", type:"text", text:j.reply, bot:true, at: serverTimestamp() });
+    const upd = { lastAt: serverTimestamp(), lastText: "🤖 " + j.reply.slice(0, 60), lastFrom: "admin" };
+    if (j.flag === "image" || j.flag === "video") upd.flag = { type: j.flag, text: String(j.text || "").slice(0, 200), at: Date.now() };
+    await updateDoc(doc(db, "conversations", convId), upd);
+  } catch (e) { console.warn("bot audio", e); }
+}
+async function botReplyFile(kind){
+  try {
+    if (!(await botEnabled())) return;
+    const msg = kind === "image" ? "وصلتني التصويرة صاحبي 👌 غادي نشوفها ونرد عليك." : "وصلني الملف صاحبي 👌 غادي نشوفو ونرد عليك.";
+    await botPost(msg, kind === "image" ? "image" : "file", msg);
+  } catch (e) { console.warn("bot file", e); }
+}
+
 async function pushMessage(payload){
   if (!convId) return;
   const body = Object.assign({ from:"visitor", at: serverTimestamp(), by: me.name }, payload);
@@ -683,6 +717,8 @@ async function sendBlob(blob, kind, extra){
   const label = kind === "image" ? "📷 صورة" : kind === "audio" ? "🎤 رسالة صوتية" : (extra && extra.fileName) || "ملف";
   await updateDoc(doc(db, "conversations", convId), { lastAt: serverTimestamp(), lastText: label, lastFrom: "visitor" });
   $("msgs").scrollTop = $("msgs").scrollHeight;
+  if (kind === "audio") botReplyAudio(u8ToB64(buf));
+  else botReplyFile(kind);
 }
 
 function voicePlayer(m){
