@@ -282,7 +282,8 @@ $("logout").onclick = async () => { await signOut(auth); };
 /* ---------- list ---------- */
 let convs = [];
 let activeId = null;
-let convState = { visitorSeenAt: 0, heard: {}, reactions: {} }, convUnsub = null, lastSnap = null, markedSeen = 0;
+let convState = { visitorSeenAt: 0, seenMsgs: {}, heard: {}, reactions: {} }, convUnsub = null, lastSnap = null, markedSeen = 0;
+const seenLocal = new Set();
 function msOf(ts){ try { return ts && ts.toDate ? ts.toDate().getTime() : (ts && ts.seconds ? ts.seconds * 1000 : 0); } catch(e){ return 0; } }
 function watchConv(){
   if (convUnsub) { try { convUnsub(); } catch(e) {} }
@@ -290,7 +291,7 @@ function watchConv(){
   if (!activeId) return;
   convUnsub = onSnapshot(doc(db, "conversations", activeId), s => {
     const d = s.data() || {};
-    convState = { visitorSeenAt: msOf(d.visitorSeenAt), heard: d.heard || {}, reactions: d.reactions || {} };
+    convState = { visitorSeenAt: msOf(d.visitorSeenAt), seenMsgs: d.seenMsgs || {}, heard: d.heard || {}, reactions: d.reactions || {} };
     if (lastSnap) applyConvState();
   }, err => console.warn("conv watch", err && err.code));
 }
@@ -301,7 +302,7 @@ function applyConvState(){
     const m = map[el.dataset.mid]; if (!m) return;
     const meta = el.querySelector(".meta");
     if (m.from === "admin" && meta) {
-      const seen = convState.visitorSeenAt && msOf(m.at) && convState.visitorSeenAt >= msOf(m.at);
+      const seen = !!(convState.seenMsgs && convState.seenMsgs[m.id]);
       const dot = meta.querySelector(".dot");
       if (dot) dot.className = "dot" + (seen ? " seen" : "");
     }
@@ -318,6 +319,28 @@ function applyConvState(){
     } else if (row) row.remove();
   });
 }
+const seenObserver = new IntersectionObserver(entries => {
+  if (document.visibilityState !== "visible") return;
+  entries.forEach(en => {
+    if (!en.isIntersecting || en.intersectionRatio < 0.6) return;
+    const el = en.target;
+    const mid = el.dataset.mid, from = el.dataset.from;
+    if (!mid || from !== "visitor" || !activeId) return;
+    if ((convState.seenMsgs && convState.seenMsgs[mid]) || seenLocal.has(mid)) { seenObserver.unobserve(el); return; }
+    seenLocal.add(mid);
+    updateDoc(doc(db, "conversations", activeId), { ["seenMsgs." + mid]: true }).catch(()=>{});
+    seenObserver.unobserve(el);
+  });
+}, { threshold: [0.6] });
+function rescanSeen(){
+  if (document.visibilityState !== "visible") return;
+  document.querySelectorAll("#msgs [data-mid]").forEach(el => {
+    const r = el.getBoundingClientRect();
+    const vh = window.innerHeight || 0;
+    if (r.height && r.top < vh * 0.9 && r.bottom > vh * 0.1) seenObserver.observe(el);
+  });
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") rescanSeen(); });
 function markHeard(id){ if (activeId && id) updateDoc(doc(db, "conversations", activeId), { ["heard." + id]: true }).catch(()=>{}); }
 function setReaction(mid, emoji){ if (!activeId || !mid) return; updateDoc(doc(db, "conversations", activeId), { ["reactions." + mid]: emoji }).catch(()=>{}); }
 function openPicker(x, y, mid){
@@ -411,6 +434,7 @@ async function openConv(id){
 
   if (c.unreadForAdmin) updateDoc(doc(db, "conversations", id), { unreadForAdmin: 0 }).catch(()=>{});
   markedSeen = 0;
+  seenLocal.clear();
   watchConv();
 
   if (unsubMsgs) { try { unsubMsgs(); } catch(e) {} }
@@ -460,6 +484,7 @@ function bubble(m){
   const el = document.createElement("div");
   el.className = "b " + (m.from === "admin" ? "out" : "in");
   el.dataset.mid = m.id || "";
+  el.dataset.from = m.from || "";
   if (m.type === "image") el.appendChild(imageNode(m));
   else if (m.type === "audio") el.appendChild(voicePlayer(m));
   else if (m.type === "file") el.appendChild(fileBubble(m));
@@ -470,7 +495,7 @@ function bubble(m){
   timeEl.textContent = hhmm(m.at);
   meta.appendChild(timeEl);
   if (m.from === "admin") {
-    const seen = convState.visitorSeenAt && msOf(m.at) && convState.visitorSeenAt >= msOf(m.at);
+    const seen = !!(convState.seenMsgs && convState.seenMsgs[m.id]);
     const dot = document.createElement("span");
     dot.className = "dot" + (seen ? " seen" : "");
     dot.title = seen ? "شافها" : "ما شافهاش";
@@ -505,6 +530,7 @@ function bubble(m){
   el.addEventListener("pointerup", () => clearTimeout(pressTimer));
   el.addEventListener("pointercancel", () => clearTimeout(pressTimer));
   el.addEventListener("contextmenu", ev => { ev.preventDefault(); openPicker(ev.clientX, ev.clientY, m.id); });
+  try { seenObserver.observe(el); } catch(e) {}
   return el;
 }
 
