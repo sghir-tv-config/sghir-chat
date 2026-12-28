@@ -193,8 +193,11 @@ const isOnline = c => c.online && c.lastSeen && (Date.now() - c.lastSeen.toDate(
 
 /* ---------- auth ---------- */
 onAuthStateChanged(auth, u => {
-  if (u) { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); startList(); }
-  else { $("app").classList.add("hidden"); $("login").classList.remove("hidden"); }
+  if (u && !u.isAnonymous) { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); startList(); }
+  else {
+    $("app").classList.add("hidden"); $("login").classList.remove("hidden");
+    if (u && u.isAnonymous) signOut(auth);
+  }
 });
 
 $("loginForm").addEventListener("submit", async e => {
